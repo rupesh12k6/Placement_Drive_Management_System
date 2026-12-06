@@ -22,9 +22,9 @@ export function Button({ children, variant = 'primary', size = 'md', loading, cl
   }
 
   const gradients = {
-    primary: 'conic-gradient(from 0deg,#6366f1,#1e1b4b,#1e1b4b,#6366f1,#1e1b4b,#1e1b4b,#1e1b4b,#6366f1)',
-    success: 'conic-gradient(from 0deg,#10b981,#064e3b,#064e3b,#10b981,#064e3b,#064e3b,#064e3b,#10b981)',
-    danger:  'conic-gradient(from 0deg,#ef4444,#7f1d1d,#7f1d1d,#ef4444,#7f1d1d,#7f1d1d,#7f1d1d,#ef4444)',
+    primary: 'conic-gradient(from 0deg,#c68a64,#442b20,#442b20,#c68a64,#442b20,#442b20,#442b20,#c68a64)',
+    success: 'conic-gradient(from 0deg,#8b9f70,#273120,#273120,#8b9f70,#273120,#273120,#273120,#8b9f70)',
+    danger:  'conic-gradient(from 0deg,#c07c58,#44251d,#44251d,#c07c58,#44251d,#44251d,#44251d,#c07c58)',
   }
   const innerBg = { primary: 'bg-indigo-900', success: 'bg-emerald-900', danger: 'bg-red-900' }
   const id = `btn-shine-${variant}`

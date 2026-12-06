@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import DashboardLayout from '../../layouts/DashboardLayout'
 import { adminApi, authApi } from '../../api/services'
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll'
@@ -99,25 +99,35 @@ function parseCsv(text, defaultPassword = 'pass1234') {
 }
 
 // ── PDF Preview Modal ─────────────────────────────────────────────
-function ResumePreviewModal({ student, resumeUrl, onClose }) {
+function ResumePreviewModal({ student, onClose }) {
   const filename = `${student?.rollNo}_resume.pdf`
+  const [resumeUrl, setResumeUrl] = useState(null)
+  const [loadError, setLoadError] = useState(false)
 
-  const handleDownload = async () => {
-    if (!resumeUrl) return
-    try {
-      const response = await fetch(resumeUrl)
-      const blob = await response.blob()
-      const blobUrl = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = blobUrl
-      a.download = filename
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(blobUrl)
-    } catch {
-      window.open(resumeUrl, '_blank')
+  useEffect(() => {
+    let objectUrl
+    let cancelled = false
+    adminApi.viewStudentResume(student.rollNo)
+      .then(response => {
+        objectUrl = URL.createObjectURL(response.data)
+        if (cancelled) URL.revokeObjectURL(objectUrl)
+        else setResumeUrl(objectUrl)
+      })
+      .catch(() => { if (!cancelled) setLoadError(true) })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
+  }, [student.rollNo])
+
+  const handleDownload = () => {
+    if (!resumeUrl) return
+    const a = document.createElement('a')
+    a.href = resumeUrl
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
   }
 
   return (
@@ -158,9 +168,16 @@ function ResumePreviewModal({ student, resumeUrl, onClose }) {
               style={{ minHeight: '520px', border: 'none' }}
               title={`${student?.name} Resume`}
             />
-          ) : (
+          ) : loadError ? (
             <div className="flex flex-col items-center justify-center h-64 text-center px-6">
-              <p className="text-gray-500 font-medium text-sm">No resume uploaded</p>
+              <p className="text-gray-500 font-medium text-sm">Could not load resume preview</p>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center h-64">
+              <svg className="w-7 h-7 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+              </svg>
             </div>
           )}
         </div>
@@ -336,9 +353,9 @@ export default function AdminStudents() {
     finally { setProfileLoading(false) }
   }
 
-  const openResume = (student, url) => {
+  const openResume = (student) => {
     setViewStudent(null)
-    setResumeModal({ student, url })
+    setResumeModal({ student })
   }
 
   return (
@@ -500,7 +517,7 @@ export default function AdminStudents() {
                     </div>
                     {profile.resumeUrl && (
                       <button
-                        onClick={() => openResume(viewStudent, profile.resumeUrl)}
+                        onClick={() => openResume(viewStudent)}
                         className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition"
                       >
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -519,7 +536,6 @@ export default function AdminStudents() {
       {resumeModal && (
         <ResumePreviewModal
           student={resumeModal.student}
-          resumeUrl={resumeModal.url}
           onClose={() => setResumeModal(null)}
         />
       )}

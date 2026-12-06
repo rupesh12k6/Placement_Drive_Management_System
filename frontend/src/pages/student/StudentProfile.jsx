@@ -38,17 +38,31 @@ function PillSelect({ value, onChange, options }) {
 // ── PDF Preview Modal (fetches via authenticated backend blob proxy) ──
 function ResumePDFModal({ onClose }) {
   const [blobUrl, setBlobUrl] = useState(null)
-  const [loadError, setLoadError] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     let url = null
+    let cancelled = false
     studentApi.viewStudentResume()
       .then(res => {
-        url = URL.createObjectURL(res.data)
-        setBlobUrl(url)
+        const pdf = new Blob([res.data], { type: 'application/pdf' })
+        if (!pdf.size) throw new Error('The resume file is empty')
+        url = URL.createObjectURL(pdf)
+        if (cancelled) URL.revokeObjectURL(url)
+        else setBlobUrl(url)
       })
-      .catch(() => setLoadError(true))
-    return () => { if (url) URL.revokeObjectURL(url) }
+      .catch(err => {
+        if (cancelled) return
+        const status = err.response?.status
+        if (status === 404) setLoadError('No resume file was found. Upload your PDF again.')
+        else if (status === 401 || status === 403) setLoadError('Your session cannot access this resume. Sign in again and retry.')
+        else if (status) setLoadError(`Resume service returned error ${status}. Check the backend configuration and logs.`)
+        else setLoadError('Could not reach the resume service. Check that the backend is running.')
+      })
+    return () => {
+      cancelled = true
+      if (url) URL.revokeObjectURL(url)
+    }
   }, [])
 
   return (
@@ -98,8 +112,7 @@ function ResumePDFModal({ onClose }) {
           )}
           {loadError && (
             <div className="flex flex-col items-center justify-center h-64 text-center px-6">
-              <p className="text-gray-500 font-medium text-sm">Could not load resume preview</p>
-              <p className="text-gray-400 text-xs mt-1">Please try re-uploading your resume PDF.</p>
+              <p className="text-gray-500 font-medium text-sm">{loadError}</p>
             </div>
           )}
           {blobUrl && (
@@ -161,6 +174,7 @@ export default function StudentProfile() {
 
   const handleResumeUpload = async () => {
     if (!resumeFile) return
+    if (isNew) { showToast('Save your academic profile before uploading a resume.'); return }
     if (resumeFile.type !== 'application/pdf') { showToast('Please upload a PDF file'); return }
     if (resumeFile.size > 5 * 1024 * 1024) { showToast('File size must be under 5MB'); return }
     setUploading(true)
@@ -251,6 +265,11 @@ export default function StudentProfile() {
         <div className="bg-white rounded-xl border border-gray-200 p-6">
           <h3 className="font-semibold text-gray-800 text-sm mb-1">Resume</h3>
           <p className="text-xs text-gray-400 mb-4">PDF only · Max 5 MB · Upload to replace your current resume</p>
+          {isNew && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
+              Save your academic profile before uploading a resume.
+            </p>
+          )}
 
           {/* Preview strip — visible only if resume already uploaded */}
           {profile?.resumeUrl && (
@@ -292,9 +311,9 @@ export default function StudentProfile() {
                 <input type="file" accept=".pdf" className="hidden" onChange={e => setResumeFile(e.target.files[0])} />
               </label>
               {resumeFile && (
-                <button onClick={handleResumeUpload} disabled={uploading}
+                <button onClick={handleResumeUpload} disabled={uploading || isNew}
                   className="px-4 py-2 text-xs bg-indigo-600 text-white rounded-full hover:bg-indigo-700 font-medium transition disabled:opacity-60">
-                  {uploading ? 'Uploading...' : 'Upload'}
+                  {uploading ? 'Uploading...' : isNew ? 'Save profile first' : 'Upload'}
                 </button>
               )}
             </div>

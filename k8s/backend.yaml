@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: placement-backend
+  namespace: placement-drive
+spec:
+  selector:
+    app: placement-backend
+  ports:
+    - name: http
+      port: 10000
+      targetPort: 10000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: placement-backend
+  namespace: placement-drive
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: placement-backend
+  template:
+    metadata:
+      labels:
+        app: placement-backend
+    spec:
+      containers:
+        - name: backend
+          image: placement-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 10000
+          envFrom:
+            - configMapRef:
+                name: placement-config
+          env:
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: POSTGRES_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: POSTGRES_PASSWORD
+            - name: APP_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: APP_JWT_SECRET
+            - name: SUPERADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: SUPERADMIN_PASSWORD
+            - name: CLOUDINARY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: CLOUDINARY_URL
+                  optional: true
+            - name: CLOUDINARY_CLOUD_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: CLOUDINARY_CLOUD_NAME
+                  optional: true
+            - name: CLOUDINARY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: CLOUDINARY_API_KEY
+                  optional: true
+            - name: CLOUDINARY_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: placement-secrets
+                  key: CLOUDINARY_API_SECRET
+                  optional: true
+          startupProbe:
+            tcpSocket:
+              port: 10000
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 10000
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 10000
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1
+              memory: 1Gi

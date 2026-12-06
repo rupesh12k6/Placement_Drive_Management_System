@@ -241,9 +241,7 @@ public class StudentProfileServiceImpl implements StudentProfileService {
             byte[] bytes = cloudinaryService.fetchResumeBytes(profile.getResumeUrl());
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_PDF);
-            // inline = render in browser, not download
-            headers.setContentDispositionFormData("inline", "resume.pdf");
-            headers.add(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"resume.pdf\"");
+            headers.set(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"resume.pdf\"");
             return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
         } catch (IOException e) {
             throw new RuntimeException("Failed to fetch resume: " + e.getMessage(), e);

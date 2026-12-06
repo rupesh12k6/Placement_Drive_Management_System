@@ -1,7 +1,7 @@
 package org.example.placement_drive_management.service.Impl;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
-import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -11,10 +11,13 @@ import java.net.URL;
 import java.util.Map;
 
 @Service
-@RequiredArgsConstructor
 public class CloudinaryService {
 
     private final Cloudinary cloudinary;
+
+    public CloudinaryService(@Lazy Cloudinary cloudinary) {
+        this.cloudinary = cloudinary;
+    }
 
     /**
      * Uploads PDF to Cloudinary as resource_type=raw (PDF stored intact,

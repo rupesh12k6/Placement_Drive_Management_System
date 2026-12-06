@@ -3,21 +3,21 @@ import { Link } from 'react-router-dom'
 const portals = [
   {
     label: 'Student Portal',
-    grad: 'from-indigo-600 to-violet-700',
+    grad: 'from-indigo-600 to-indigo-800',
     desc: 'Browse eligible placement drives, apply with one click, and track your application round by round.',
     url: '/register',
     emoji: '🎓',
   },
   {
     label: 'Company Portal',
-    grad: 'from-emerald-600 to-teal-700',
+    grad: 'from-emerald-600 to-emerald-800',
     desc: 'Manage your drives, publish selection rounds, and filter the best candidates by score or top-K.',
     url: '/login',
     emoji: '🏢',
   },
   {
     label: 'Admin Portal',
-    grad: 'from-slate-700 to-slate-900',
+    grad: 'from-gray-700 to-gray-900',
     desc: 'Oversee the entire placement lifecycle — students, companies, drives, eligibility and applications.',
     url: '/login',
     emoji: '⚙️',

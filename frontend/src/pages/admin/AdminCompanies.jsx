@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import DashboardLayout from '../../layouts/DashboardLayout'
 import { useFetch } from '../../hooks/useFetch'
 import { adminApi, authApi } from '../../api/services'
@@ -65,8 +65,27 @@ function Breadcrumb({ items }) {
 }
 
 /* ─── Modals ──────────────────────────────────────────────────── */
-// Resume preview modal — iframe embed of Cloudinary PDF
-function ResumePreviewModal({ url, studentName, rollNo, onClose }) {
+// Resume preview modal — fetches the PDF through the authenticated admin endpoint.
+function ResumePreviewModal({ studentName, rollNo, onClose }) {
+  const [url, setUrl] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+
+  useEffect(() => {
+    let objectUrl
+    let cancelled = false
+    adminApi.viewStudentResume(rollNo)
+      .then(response => {
+        objectUrl = URL.createObjectURL(response.data)
+        if (cancelled) URL.revokeObjectURL(objectUrl)
+        else setUrl(objectUrl)
+      })
+      .catch(() => { if (!cancelled) setLoadError(true) })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [rollNo])
+
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[70] p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -76,23 +95,29 @@ function ResumePreviewModal({ url, studentName, rollNo, onClose }) {
             <p className="text-xs text-gray-400 font-mono">{rollNo}</p>
           </div>
           <div className="flex items-center gap-2">
-            <a href={url} target="_blank" rel="noreferrer"
+            {url && <a href={url} target="_blank" rel="noreferrer"
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-indigo-50 text-indigo-600 rounded-full hover:bg-indigo-100 font-medium">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
               Open in Tab
-            </a>
-            <a href={url} download={`${rollNo}_resume.pdf`} target="_blank" rel="noreferrer"
+            </a>}
+            {url && <a href={url} download={`${rollNo}_resume.pdf`}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-emerald-50 text-emerald-600 rounded-full hover:bg-emerald-100 font-medium">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
               Download
-            </a>
+            </a>}
             <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>
         </div>
         <div className="flex-1 min-h-0">
-          <iframe src={url} className="w-full h-full min-h-[500px]" title="Resume Preview" />
+          {url ? (
+            <iframe src={`${url}#toolbar=1&navpanes=0&scrollbar=1`} className="w-full h-full min-h-[500px]" title="Resume Preview" />
+          ) : loadError ? (
+            <div className="flex items-center justify-center h-full min-h-[500px] text-sm text-gray-500">Could not load resume preview.</div>
+          ) : (
+            <div className="flex items-center justify-center h-full min-h-[500px]"><Spinner /></div>
+          )}
         </div>
       </div>
     </div>
@@ -163,7 +188,7 @@ function StudentProfileModal({ student, profile, loading, onClose, onViewResume 
               <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Resume</p>
               {profile.resumeUrl ? (
                 <div className="flex gap-2">
-                  <button onClick={() => onViewResume(profile.resumeUrl)}
+                  <button onClick={onViewResume}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs bg-indigo-50 text-indigo-600 rounded-xl hover:bg-indigo-100 font-medium transition">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     Preview PDF
@@ -215,7 +240,6 @@ export default function AdminCompanies() {
   const [profileLoading, setProfileLoading] = useState(false)
 
   // Resume preview modal
-  const [resumeUrl,  setResumeUrl]  = useState(null)
   const [resumeMeta, setResumeMeta] = useState(null)     // { name, rollNo }
 
   // Toast
@@ -616,7 +640,7 @@ export default function AdminCompanies() {
                   <td className="px-4 py-3">
                     {r.resume ? (
                       <div className="flex gap-1">
-                        <button onClick={() => { setResumeUrl(r.resume); setResumeMeta({ name: r.studentName, rollNo: r.studentRollNo }) }}
+                        <button onClick={() => setResumeMeta({ name: r.studentName, rollNo: r.studentRollNo })}
                           className="px-2 py-1 text-xs bg-indigo-50 text-indigo-600 rounded-full hover:bg-indigo-100 font-medium border border-indigo-200">
                           View
                         </button>
@@ -739,17 +763,16 @@ export default function AdminCompanies() {
           profile={viewStudent.profile}
           loading={profileLoading}
           onClose={() => setViewStudent(null)}
-          onViewResume={(url) => { setResumeUrl(url); setResumeMeta({ name: viewStudent.student.name + ' ' + viewStudent.student.surname, rollNo: viewStudent.student.rollNo }) }}
+          onViewResume={() => setResumeMeta({ name: viewStudent.student.name + ' ' + viewStudent.student.surname, rollNo: viewStudent.student.rollNo })}
         />
       )}
 
       {/* Resume Preview Modal */}
-      {resumeUrl && (
+      {resumeMeta && (
         <ResumePreviewModal
-          url={resumeUrl}
           studentName={resumeMeta?.name}
           rollNo={resumeMeta?.rollNo}
-          onClose={() => { setResumeUrl(null); setResumeMeta(null) }}
+          onClose={() => setResumeMeta(null)}
         />
       )}
 
